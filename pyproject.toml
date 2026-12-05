@@ -1,0 +1,15 @@
+[project]
+name = "otto-recsys"
+version = "0.4.1"
+description = "OTTO Multi-Objective Recommender System : co-visitation par objectif"
+requires-python = ">=3.10"
+
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
