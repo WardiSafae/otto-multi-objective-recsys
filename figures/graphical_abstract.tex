@@ -1,0 +1,158 @@
+% Graphical abstract — OTTO multi-objective session recommender (end-to-end pipeline)
+% Compile:  pdflatex graphical_abstract.tex
+% PNG:      pdftoppm -png -r 200 -singlefile graphical_abstract.pdf graphical_abstract
+\documentclass[tikz,border=10pt]{standalone}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath}
+\hyphenpenalty=10000 \exhyphenpenalty=10000
+\usetikzlibrary{arrows.meta,positioning,calc}
+
+\definecolor{c1}{RGB}{90,110,140}
+\definecolor{c2}{RGB}{60,140,90}
+\definecolor{c3}{RGB}{190,150,30}
+\definecolor{c4}{RGB}{200,80,70}
+\definecolor{c5}{RGB}{120,80,160}
+
+\tikzset{
+  bx/.style   = {draw=black!60, rounded corners=5pt, fill=white, align=left, inner sep=5pt,
+                 font=\footnotesize, text width=5.25cm, line width=0.6pt},
+  hd/.style   = {font=\large\bfseries, align=center, text width=5.9cm},
+  flow/.style = {-{Stealth[length=3mm]}, line width=1pt, black!65},
+  big/.style  = {-{Stealth[length=4.5mm]}, line width=2pt, black!55},
+  lbl/.style  = {font=\scriptsize\itshape, fill=white, inner sep=1.5pt, align=center},
+  tag/.style  = {font=\scriptsize\bfseries, fill=black!8, rounded corners=3pt, inner sep=3pt, align=center}
+}
+
+\begin{document}
+\begin{tikzpicture}
+
+% ================= Title =================
+\node[font=\Large\bfseries, align=center, text width=30cm] at (13.8,2.4)
+  {End-to-End Multi-Objective Session Recommender Pipeline};
+\node[font=\normalsize, align=center, text width=30cm, black!70] at (13.8,1.5)
+  {OTTO Kaggle competition: from the first events of an anonymous e-commerce session to the next \textbf{clicks}, \textbf{carts} and \textbf{orders}};
+
+% ================= Panel backgrounds =================
+\foreach \x/\c in {0/c1, 6.9/c2, 13.8/c3, 20.7/c4, 27.6/c5}
+  \fill[\c!7, rounded corners=8pt, draw=\c!60, line width=0.8pt] (\x-3.05,0.5) rectangle (\x+3.05,-12.9);
+
+% ================= Panel headers =================
+\node[hd, text=c1] at (0,-0.35)    {1. Data \&\\Ingestion};
+\node[hd, text=c2] at (6.9,-0.35)  {2. Candidate\\Generation};
+\node[hd, text=c3!80!black] at (13.8,-0.35) {3. Session Profiling\\\& Scoring};
+\node[hd, text=c4] at (20.7,-0.35) {4. Objective-Specific\\Blending \& Tuning};
+\node[hd, text=c5] at (27.6,-0.35) {5. Recommendations\\\& Evaluation};
+
+% ================= Panel 1 =================
+\node[bx, anchor=north] (a1) at (0,-1.5)
+  {\textbf{Raw JSONL session events}\\[2pt]
+   $\bullet$ train: 12.9 M sessions,\\ \hspace*{0.9em}216.7 M events (11.3 GB)\\
+   $\bullet$ test: 1.67 M sessions,\\ \hspace*{0.9em}truncated at a random instant\\
+   $\bullet$ event = (\texttt{aid}, \texttt{ts}, \texttt{type})\\ \hspace*{0.9em}type $\in$ \{click, cart, order\}\\
+   $\bullet$ anonymous: no user profile};
+\node[bx, anchor=north] (a2) at (0,-6.2)
+  {\textbf{Parquet, compact types}\\[2pt]
+   $\bullet$ \texttt{session, aid, ts, type}\\ \hspace*{0.9em}as int32 / int8\\
+   $\bullet$ 1.8 GB (vs 11.3 GB), part files\\
+   $\bullet$ temporal validation split:\\ \hspace*{0.9em}last week of the train set,\\ \hspace*{0.9em}sessions truncated at random};
+\draw[flow] (a1.south) -- node[lbl, right=2pt] {\texttt{prepare}} (a2.north);
+
+% parquet icon
+\foreach \i in {0,1,2}
+  \fill[c1!55] (-0.55+0.38*\i,-10.3) rectangle (-0.25+0.38*\i,-11.3);
+\node[font=\scriptsize\itshape, black!60] at (0,-11.75) {parquet columns};
+
+% ================= Panel 2 =================
+\node[bx, anchor=north] (b1) at (6.9,-1.5)
+  {\textbf{Co-visitation graphs} (item $\rightarrow$ weighted neighbors)\\[2pt]
+   $\bullet$ \texttt{browse}: seen together, 24 h\\
+   $\bullet$ \texttt{cart}: neighbor weighted by its type\\
+   $\bullet$ \texttt{buy}: carts/orders, 14 days\\
+   $\bullet$ \texttt{next}: \textbf{directed} A then B, weight $1/$gap\\
+   $\bullet$ \texttt{browse\_n}: popularity-normalized\\ \hspace*{0.9em}($\approx$ cosine)};
+\node[bx, anchor=north] (b2) at (6.9,-6.2)
+  {\textbf{item2vec embeddings}\\[2pt]
+   $\bullet$ Word2Vec skip-gram (\texttt{gensim}),\\ \hspace*{0.9em}session = sentence\\
+   $\bullet$ cosine top-40 neighbors of the\\ \hspace*{0.9em}200,000 most frequent items};
+\node[bx, anchor=north, fill=green!8] (b3) at (6.9,-9.3)
+  {\textbf{Candidates per session}\\[2pt]
+   history $\cup$ top-20 of each source\\ $\cup$ 10 popular items\\
+   $\approx$ 47 (base) to 73 (all sources)};
+\draw[flow] (b1.south) -- (b2.north);
+\draw[flow] (b2.south) -- (b3.north);
+
+% ================= Panel 3 =================
+\node[bx, anchor=north] (c1n) at (13.8,-1.5)
+  {\textbf{Session profile} (last 20 events)\\[2pt]
+   \texttt{item\_1} $\rightarrow$ \texttt{item\_2} $\rightarrow$ \texttt{item\_3}\\[3pt]
+   $\mathrm{hist}(x)=0.85^{\,\text{age}}\times$ type weight\\
+   click $=1$, cart/order $=3$\\
+   $\bullet$ recent events weigh more\\
+   $\bullet$ carts/orders are stronger signals};
+\node[bx, anchor=north] (c2n) at (13.8,-5.6)
+  {\textbf{Score of each source}\\[2pt]
+   $S_{s}(y)=\sum_{x\in\text{history}}\mathrm{hist}(x)\cdot w_{s}(x\!\rightarrow\!y)$\\[2pt]
+   normalized per session (max $=1$)\\
+   $\bullet$ items already seen are candidates\\ \hspace*{0.9em}too (\texttt{hist})};
+\node[bx, anchor=north, fill=yellow!10] (c3n) at (13.8,-9.0)
+  {\textbf{7 scores per candidate}\\[2pt]
+   \texttt{hist, browse, cart, buy,}\\ \texttt{next, browse\_n, i2v}\\
+   no learned ranker: every score is\\ readable and testable};
+\draw[flow] (c1n.south) -- (c2n.north);
+\draw[flow] (c2n.south) -- (c3n.north);
+
+% ================= Panel 4 =================
+\node[bx, anchor=north] (d1) at (20.7,-1.5)
+  {\textbf{One linear blend per objective}\\[2pt]
+   $\text{score}_{o}(y)=\sum_{f} w_{o,f}\cdot f(y)$\\[2pt]
+   $o\in$ \{clicks, carts, orders\}\\
+   $f\in$ \{hist, browse, cart, buy, next,\\ \hspace*{1.6em}browse\_n, i2v\}\\[2pt]
+   $\bullet$ default weights: design choices\\
+   $\bullet$ the metric weights (0.10/0.30/0.60)\\ \hspace*{0.9em}are used only to evaluate};
+\node[bx, anchor=north] (d2) at (20.7,-6.2)
+  {\textbf{Weight tuning} (\texttt{tune})\\[2pt]
+   $\bullet$ coordinate search on half of the\\ \hspace*{0.9em}validation sessions\\
+   $\bullet$ held out on the other half\\
+   $\bullet$ paired bootstrap 95\% CI\\[2pt]
+   holdout gain: $+0.1295$\\ \hspace*{0.9em}[$+0.1230$; $+0.1357$]};
+\node[bx, anchor=north, fill=red!6] (d3) at (20.7,-10.0)
+  {\textbf{Finding:} history dominates\\ (weight 1 vs 0.0625 for graphs)};
+\draw[flow] (d1.south) -- (d2.north);
+\draw[flow] (d2.south) -- (d3.north);
+
+% sliders icon
+\foreach \i/\p in {0/0.2,1/-0.2,2/0.35}
+  { \draw[black!50, line width=0.8pt] (-0.5+20.7+1.6,-11.55-0.28*\i) -- (0.5+20.7+1.6,-11.55-0.28*\i);
+    \fill[c4] (20.7+1.6+\p,-11.55-0.28*\i) circle (0.09); }
+
+% ================= Panel 5 =================
+\node[bx, anchor=north] (e1) at (27.6,-1.5)
+  {\textbf{Top-20 per session, per objective}\\[2pt]
+   $\bullet$ clicks: the \textbf{next} clicked item\\
+   $\bullet$ carts: all items carted later\\
+   $\bullet$ orders: all items ordered later\\
+   padded with popular items\\ to always return 20 distinct items\\[2pt]
+   $\rightarrow$ \texttt{submission.csv}\\ \hspace*{0.9em}5,015,409 rows (1.67 M sessions $\times$ 3)};
+\node[bx, anchor=north] (e2) at (27.6,-6.2)
+  {\textbf{Metric: weighted Recall@20}\\[2pt]
+   $0.10\,R_{\text{clicks}}+0.30\,R_{\text{carts}}+0.60\,R_{\text{orders}}$\\[2pt]
+   $R=\dfrac{\sum \lvert\text{pred}\cap\text{truth}\rvert}{\sum\min(20,\lvert\text{truth}\rvert)}$};
+\node[bx, anchor=north, fill=violet!8] (e3) at (27.6,-9.2)
+  {\textbf{Kaggle late submission}\\[2pt]
+   private score \textbf{0.54718}\\
+   public score \textbf{0.54858}\\[2pt]
+   (default weights, 3 graphs: 0.46663)};
+\draw[flow] (e1.south) -- (e2.north);
+\draw[flow] (e2.south) -- (e3.north);
+
+% ================= Arrows between panels =================
+\foreach \x in {0,6.9,13.8,20.7}
+  \draw[big] (\x+3.1,-6.2) -- (\x+3.8,-6.2);
+
+% ================= Evidence band =================
+\node[tag, fill=black!6, text width=33cm, minimum height=1.0cm, draw=black!40, rounded corners=5pt]
+  at (13.8,-14.0)
+  {\textbf{Validation and evidence} (\texttt{validate}):\quad temporal split (last week)\;\;$\bullet$\;\;ablation of 5 variants\;\;$\bullet$\;\;candidate coverage by source (upper bound)\;\;$\bullet$\;\;paired bootstrap confidence intervals\;\;$\bullet$\;\;cache of graphs and candidates};
+
+\end{tikzpicture}
+\end{document}

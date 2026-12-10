@@ -122,9 +122,9 @@ Sessions have no user identity: the available signal is (a) **what the session h
 
 ## 4. Execution workflow
 
-```
-prepare  ->  validate (+ cache)  ->  tune  ->  predict  ->  submission.csv  ->  upload to Kaggle
-```
+
+![Execution workflow](figures/execution_workflow.png)
+
 
 | # | Step | Command | Input → output | Measured duration (Kaggle CPU) |
 |---|---|---|---|---|
