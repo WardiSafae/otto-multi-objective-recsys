@@ -1,0 +1,110 @@
+% OTTO solution architecture (English version) — compile with:  pdflatex architecture_en.tex
+% PNG export (optional):  pdftoppm -png -r 200 -singlefile architecture_en.pdf architecture_en
+\documentclass[tikz,border=8pt]{standalone}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath}
+\usetikzlibrary{arrows.meta,positioning,calc}
+
+\tikzset{
+  base/.style    = {draw, rounded corners=4pt, align=center, inner sep=5pt, font=\footnotesize, line width=0.6pt},
+  data/.style    = {base, fill=gray!15},
+  valid/.style   = {base, fill=blue!10},
+  predict/.style = {base, fill=orange!18},
+  src/.style     = {base, fill=green!14, text width=4.1cm, minimum height=1.05cm},
+  cand/.style    = {base, fill=yellow!22},
+  weights/.style = {base, fill=red!7, text width=4.1cm, minimum height=1.05cm, font=\scriptsize},
+  outbox/.style  = {base, fill=violet!12},
+  tune/.style    = {base, fill=cyan!14},
+  flow/.style    = {-{Stealth[length=2.6mm]}, line width=0.8pt},
+  dflow/.style   = {-{Stealth[length=2.6mm]}, line width=0.8pt, dashed},
+  lbl/.style     = {font=\scriptsize\itshape, fill=white, inner sep=1.5pt, align=center}
+}
+
+\begin{document}
+\begin{tikzpicture}
+
+% ---------- Data ----------
+\node[data, text width=13.4cm] (raw) at (0,0)
+  {\textbf{Raw data (Kaggle)}\\
+   \texttt{train.jsonl} (11.3 GB, 12.9 M sessions) \quad \texttt{test.jsonl} (0.4 GB, 1.67 M sessions) \quad \texttt{sample\_submission.csv}};
+
+\node[data, text width=13.4cm] (parq) at (0,-1.9)
+  {\texttt{prepare} (\texttt{data.py}) $\rightarrow$ parquet \texttt{int32}/\texttt{int8}, one row per event (\texttt{session, aid, ts, type}) --- 216.7 M events in 1.8 GB};
+
+% ---------- Two modes ----------
+\node[valid, text width=6.6cm] (val) at (-3.55,-4.1)
+  {\textbf{\texttt{validate} mode}\\
+   temporal split: last week of the train set\\
+   sessions truncated at random + ground truth\\
+   graphs built on the first 3 weeks};
+
+\node[predict, text width=6.6cm] (pred) at (3.55,-4.1)
+  {\textbf{\texttt{predict} mode}\\
+   truncated test sessions (input)\\
+   graphs built on train + observed\\
+   test events};
+
+% ---------- Layer 1: sources ----------
+\fill[green!5, rounded corners=6pt, draw=green!45!black, line width=0.6pt] (-7.25,-6.35) rectangle (7.25,-10.35);
+\node[font=\footnotesize\bfseries, text width=14cm, align=center] at (0,-6.85)
+  {Layer 1 --- candidate sources: item $\rightarrow$ weighted neighbors graphs\\
+   (\texttt{covisitation.py}, \texttt{embeddings.py})};
+
+\node[src] (s1) at (-4.6,-8.0)  {\textbf{browse}\\co-visitation, 24 h window};
+\node[src] (s2) at (0,-8.0)     {\textbf{cart}\\24 h, neighbor weighted by its type};
+\node[src] (s3) at (4.6,-8.0)   {\textbf{buy}\\carts/orders, 14 days};
+\node[src] (s4) at (-4.6,-9.5)  {\textbf{next} (directed)\\A then B, weight $1/$gap};
+\node[src] (s5) at (0,-9.5)     {\textbf{browse\_n}\\browse, popularity-\\normalized};
+\node[src] (s6) at (4.6,-9.5)   {\textbf{i2v}\\item2vec (gensim), cosine};
+
+% ---------- Layer 2: profile + candidates ----------
+\node[cand, text width=13.4cm] (cand) at (0,-12.1)
+  {\textbf{Layer 2 --- session profile and candidates} (\texttt{candidates.py})\\[1pt]
+   $\mathrm{hist}=0.85^{\,\text{age}}\times$ type weight (click 1, cart/order 3), normalized per session\\
+   source score $=\sum_{x\in\text{history}}\mathrm{hist}(x)\times$ edge weight$(x\!\rightarrow\!y)$, normalized per session\\
+   candidates $=$ history $\cup$ top-20 of each source $\cup$ 10 popular articles};
+
+% ---------- Layer 3: score per objective ----------
+\fill[red!3, rounded corners=6pt, draw=red!50!black, line width=0.6pt] (-7.25,-13.9) rectangle (7.25,-17.2);
+\node[font=\footnotesize\bfseries, text width=14cm, align=center] at (0,-14.55)
+  {Layer 3 --- score per objective (\texttt{scoring.py}): linear blend\\
+   $\sum$ weight $\times$ source score; tuned weights (\texttt{reports/weights.json})};
+
+\node[weights] (w1) at (-4.6,-16.2) {\textbf{clicks}\\hist 1; browse, next: 0.0625};
+\node[weights] (w2) at (0,-16.2)    {\textbf{carts}\\hist 1; browse, cart, next: 0.0625};
+\node[weights] (w3) at (4.6,-16.2)  {\textbf{orders}\\hist 1; cart: 0.0625};
+
+% ---------- Outputs ----------
+\node[outbox, text width=6.6cm] (outv) at (-3.55,-19.2)
+  {\textbf{validate} (\texttt{metrics.py})\\
+   ablation, coverage by source,\\
+   bootstrap confidence intervals\\
+   $\rightarrow$ \texttt{reports/metrics.json}};
+
+\node[outbox, text width=6.6cm] (outp) at (3.55,-19.2)
+  {\textbf{predict} (\texttt{submission.py})\\
+   top-20 per session and per type,\\
+   padded with popular articles\\
+   $\rightarrow$ \texttt{submission.csv} + checks};
+
+% ---------- Weight tuning ----------
+\node[tune, text width=4.2cm] (tune) at (11.2,-15.3)
+  {\textbf{\texttt{tune}} (\texttt{tune.py})\\
+   weights tuned on even-rank sessions, held out on odd-rank sessions (bootstrap CI)};
+
+% ---------- Arrows ----------
+\draw[flow] (raw) -- (parq);
+\draw[flow] (parq.south) -- ++(0,-0.35) -| (val.north);
+\draw[flow] (parq.south) -- ++(0,-0.35) -| (pred.north);
+\draw[flow] (val.south) -- (-3.55,-6.35);
+\draw[flow] (pred.south) -- (3.55,-6.35);
+\draw[flow] (0,-10.35) -- (cand.north);
+\draw[flow] (cand.south) -- (0,-13.9);
+\draw[flow] (-3.55,-17.2) -- (outv.north);
+\draw[flow] (3.55,-17.2) -- (outp.north);
+
+\draw[dflow] (cand.east) -- node[lbl, above=1pt] {cache:\\candidates +\\ground truth} (11.2,-12.1) -- (tune.north);
+\draw[dflow] (tune.west) -- node[lbl, above=1pt] {\texttt{weights.json}} (7.25,-15.3);
+
+\end{tikzpicture}
+\end{document}
