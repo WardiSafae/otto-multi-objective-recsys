@@ -230,6 +230,8 @@ The sources that are not listed have a zero weight. The coarse grid explains the
 
 > All the numbers come from runs on Kaggle (CPU). The details and the provenance of every value are in [`reports/RESULTS.md`](reports/RESULTS.md). "Local" refers to the local validation (last week of the train set, 100,000 sessions).
 
+![kaggle submission](figures/otto_submission.png)
+
 ### 7.1 Summary
 
 | Version | Configuration | Local (weighted) | Kaggle private / public |
